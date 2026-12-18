@@ -1,74 +1,111 @@
-# 对话目录dsh插件
+# 对话目录 dsh 插件
 
-中文名：对话目录dsh插件。仓库名 dsh-chat-history。
+在 DeepSeek Harness 的会话头部增加一个「目录」标签，把本会话里你发出的用户消息整理成可点击的目录；点一条即可回到对话并定位到对应消息。
 
-## 本副本（DeepSeek Harness 0.1.7-rc.1）
+这是 [Stylelinzzz/dsh-chat-history](https://github.com/Stylelinzzz/dsh-chat-history) 的本地适配分支，包名 `dsh-chat-history-fix`，由 lichirin 维护。来源和许可证见 [来源说明.md](来源说明.md)。
 
-功能：在会话顶部增加「目录」。里面只列你发出的问题，点一条就回到对话并滚到那句话，短暂高亮。目录打开时会继续把更早的历史拉进来，不用自己往上翻。
+## 当前版本
 
-用法：
+- 包版本：`0.3.0-local.1`
+- 适配：DeepSeek Harness `0.3.0-rc.2`
+- `engines.dsh`：`^0.3.0-rc.2`
+- 测试环境：Desktop profile（`desktop`）
 
-```sh
-dsh plugin --profile web add "link:<克隆下来的目录>"
-dsh web
-```
+## 功能
 
-打开任意会话，点头部的「目录」。来源和许可证见 [来源说明.md](来源说明.md)。
-
-> **本地适配版（`dsh-chat-history-fix` 0.1.7-local.1）** — 先按 dsh `0.1.2-rc.1` 改过聊天数据来源，后又接到 `0.1.7-rc.1`。功能与原版一致：
->
-> - 原版读 `useSession(s => s.chat.order / s.chat.nodes)`；当前版本的会话快照已无 `chat` 字段，聊天数据改由 `ui-chat` 通过 `ctx.uiSession.provide({ hooks: ["chat"] })` 注册的 **`useChat`** hook 提供（同版本官方 `ChatView` 就是这么用的）。已改为 `useChat(s => s.order)` / `useChat(s => s.nodes)`。
-> - 翻页进度判定原本用 `session.getSnapshot().chat.order.length`，同样失效；改为在面板侧用 `useChat` 的 `order` 长度前后比较。
-> - `slots.inject/register`、`conversation.view` 槽、`sessions.binding`、`locale.register/bind`、`session.loadOlder` 在当前版本未变，保持原样。
-> - 包名/注册 id 改为 `dsh-chat-history-fix`（避免与原 npm 包混淆）；`peerDependencies` 收敛为 `react`，去掉宿主已不存在的 `@deepseek-ai/dsh-client-runtime` / `dsh-client-ui-conversation` 版本约束。
-> - 其余（目录条目生成、自动翻页、点击跳转、DOM 高亮）未改动。
-
-DeepSeek Harness 会话头部「目录」tab：把当前会话的**用户消息历史**整理成可点击的目录，点击任意条目即可跳回聊天视图并定位到对应消息。
-
-- 自动生成：只收录用户真正提出的问题（`user` 消息），过滤 Tool / Thinking / Command / 注入上下文等噪音，长 Agent 会话也能保持导航价值。
-- 自动翻页：tab 激活时自动连续加载更早历史（每页 50 条）直到整个会话日志进入客户端窗口，目录完整、无需手动翻聊天区。
-- 点击跳转：切回「对话」tab → 平滑滚动到目标消息 → 1.5s 高亮闪烁。
-- 零冲突：注册为 `conversation.view` 槽位的会话 tab（与官方「轨迹」tab 并列），**不占用** `details` 槽位，官方"点击工具调用看输入/输出详情"面板完全不受影响。
+- 在「对话 / 轨迹」旁增加「目录」标签。
+- 收录本会话的 `user` 消息和回合运行中追加的 `steering` 消息；`steering` 行带「追加」标记。
+- 只有图片或文件、没有文字的消息也会列出（显示为「图片消息 / 文件消息 / 附件消息」）；有文字又有附件时显示附件数量。
+- 列表单行显示，鼠标悬停可看到完整消息文本。
+- 目录打开时自动继续加载更早的历史；加载失败或连续无进展时会停止并显示「重试」，不再无限发出请求。
+- 点击一条：切回「对话」、滚动到对应消息并短暂高亮；页面存活期间记住上一次跳转的条目。
+- 使用当前版本的 `useChat` / `useConversation` 数据源，并尊重会话的 inherited-history 折叠状态。
+- 不占用 `details` 槽位，不影响官方工具调用详情和官方轮次侧栏。
 
 ## 安装
 
-```bash
-# 在 profile 中安装（例如 web）
-dsh plugin --profile web add dsh-chat-history
+### 从 GitHub 安装
+
+如果当前 DSH 的插件安装支持 GitHub 规格：
+
+```sh
+dsh plugin --profile desktop add "github:lichirin/dsh-chat-history"
 ```
 
-然后在该 profile 的 `cordis.patch.yml` 中启用：
+### 从本地克隆安装
 
-```yaml
-- insert:
-    - id: chat-history
-      name: 'dsh-chat-history'
+```sh
+git clone https://github.com/lichirin/dsh-chat-history.git
+dsh plugin --profile desktop add "link:<克隆下来的目录>"
 ```
 
-重启 `dsh web` 后，打开任一会话，会话头部标签栏出现「对话 / 轨迹 / 目录」，点「目录」即可使用。
+也可以在 Desktop 的 **设置 → 插件** 中使用“添加插件”选择这个目录。
 
-> 若插件已发布到 npm，`dsh plugin --profile web add dsh-chat-history` 会从 registry 安装；本地开发可直接指向目录：`dsh plugin --profile web add "file:./dsh-chat-history"`。
+装好后在会话头部看到「对话 / 轨迹 / 目录」。若原先装过 `0.2.2-local.1` 或更早版本，请更新包并重启或让插件管理器重新加载。
 
 ## 使用
 
-1. 打开一个会话，点击头部「目录」tab。
-2. 目录按消息顺序列出全部用户消息（编号 + 单行截断标题，hover 显示完整内容）。
-3. 顶部显示加载状态：历史未加载完时显示「正在加载更早的历史…」，加载完显示总条数。
-4. 点击任意条目 → 自动切回「对话」tab，滚动定位并高亮对应消息。
+1. 打开任一会话，点头部「目录」标签。
+2. 目录按消息顺序列出本会话的用户消息；等待顶部状态变为「共 N 条」，或直接滚动查看已加载的条目。
+3. 点任意条目，会切回「对话」并定位到那条消息。
+4. 如果历史加载失败，列表底部会显示「重试」。
+
+## 兼容性说明
+
+本版针对 DeepSeek Harness `0.3.0-rc.2` 的客户端 API 做了更新：
+
+- 聊天节点由 `useChat(snapshot => snapshot.order / snapshot.nodes)` 提供。
+- 用户消息分类包含 `user` 和 `steering`。
+- 历史状态读取 `hasMore`、`loadingOlder`、`historyLoadStatus`，并读取 `useConversation` 的 `inheritedHistoryFolded`。
+- 视图切换：0.3.0-rc.2 的 `openView` 只对声明了 `accepts` 的 View 生效，而 Chat View 没有声明 `accepts`，因此调用 `openView("chat")` 不会切回对话。本版改为解析槽位里 `id: "chat"` 的标签，直接点击对应的 `[role="tab"]` 按钮（保留 `openView` 调用作为未来版本兼容尝试），并支持中文、英文、日文、俄文标签文本回退。
+- 引擎范围从旧版的 `<0.3.0` 提升到 `^0.3.0-rc.2`。
+
+## 已知限制
+
+- 当前 DSH 的 Conversation view focus 契约只定义了 tool-call / request，没有单条消息 focus；本插件因此仍按 `data-chat-anchor-key` 查找 DOM 后 `scrollIntoView`。目标消息必须已经渲染在 Chat 窗口中。目录会主动把历史加载到当前窗口，但在极长会话或继承历史被折叠时，如果目标不在 DOM 中，点击可能只切回对话而不会定位。
+- 切回对话依赖会话头部的 `[role="tab"]` 标签按钮；如果用户把「对话」标签收进了标签栏的“更多”菜单，或者未来版本改变了标签栏 DOM，插件会找不到按钮，点击目录只会高亮条目而不会切换视图。
+- 目录打开时会连续加载全部历史，极长会话会有额外请求和渲染成本。
+- 界面文案提供简体中文和英文，未提供其他语言字典。
+- 仅收录 `user` / `steering` 消息，不收录工具、命令、系统注入、问题回复等节点。
+- 继承历史被折叠时，目录不会绕过折叠去加载更早的历史。
+
+## 版本记录
+
+### 0.3.0-local.1
+
+- 适配 DSH `0.3.0-rc.2`。
+- 收录 `steering` 用户消息。
+- 图片/文件-only 消息显示占位条目；文本+附件显示附件数量。
+- 悬停使用完整文本，列表显示截断，并修复此前悬停也只有 48 字的问题。
+- 增加历史加载失败/无进展提示与重试。
+- 尊重 `inheritedHistoryFolded`。
+- 记住并高亮上一次跳转条目。
+- 更新类型声明、插件图标、locale 元数据、引擎范围。
+
+### 0.2.2-local.1（本版已包含）
+
+- 用 `useChat` 的 order 长度测量翻页进度，并在翻页后等待一帧。
+- 手动翻页时调用 `consumeOlder()`。
+- 视图切换不再向 `openView` 传旧版 focus 参数。
+- 增加插件 locale 元数据和图标。
+
+### 0.1.7-local.1
+
+- 初次将上游插件适配到 `useChat` 数据源。
 
 ## 开发
 
-- 纯 client 插件：`window.__ModuleLoader__.load({ id, factory })` 手写 bundle，无需构建工具。
-- 改 `lib/client.js` 内容后**无需重启**：profile 自带的 `client-hmr` 每 500ms stat 轮询 bundle，文件变化自动热更新（约 1 秒生效）。
-- 改 `package.json` 的 `dsh.client` 声明、新增插件、改 `cordis.patch.yml` 启用状态时**需要重启** `dsh web`。
+- 纯 client 插件：`lib/client.js` 由 `window.__ModuleLoader__.load({ id, factory })` 手写加载。
+- 修改 `lib/client.js` 后，profile 的 `client-hmr` 会重新加载 bundle；修改 `package.json`、`cordis.patch.yml` 或新增文件后，需要让 profile 重新组合或重启。
+- 修改后可以运行 `node --check lib/client.js` 做语法检查。
 
 ## 机制要点
 
-- 目录数据源：会话快照 `s.chat.order` + `s.chat.nodes.get(key)`，过滤 `kind === "user"`。
-- DOM 定位：ui-conversation 已给每个消息节点打 `data-chat-anchor-key`，直接按 key 查询即可。
-- 分页：`session.loadOlder()` 每页 50 条，`hasMore` / `loadingOlder` 驱动自动翻页，连续 3 次无新节点即停止（防 host 异常死循环）。
-- 跳转：tab 激活时只渲染 active view，故先模拟点击「对话」tab 切回聊天，再轮询目标 DOM 出现后 `scrollIntoView` + 高亮。
+- 数据源：`useChat` 的 `order` + `nodes.get(key)`，过滤 `kind === "user" || kind === "steering"`。
+- 文本提取：`ContentBlock` 中的 `text` 块；`image`/`file` 块计数用于无文本消息的占位标签。
+- 分页：`session.loadOlder()` / `consumeOlder()`，由 `hasMore`、`loadingOlder`、`historyLoadStatus` 驱动。
+- 跳转：通过槽位标签解析 chat 标签并点击对应 tab 切回 chat 视图（`openView("chat")` 在当前版本的 Chat View 上是无操作，只作为兼容尝试），随后轮询 `[data-chat-anchor-key]`，找到目标后 `scrollIntoView` 并设置 1.5 秒的高亮属性。
 
-## License
+## 许可证
 
-MIT
+MIT。详见 [LICENSE](LICENSE) 和 [来源说明.md](来源说明.md)。

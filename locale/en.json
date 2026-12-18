@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Chat history",
+    "description": "Adds a History tab next to Chat and Trajectory. It lists this session's user messages and follow-ups admitted during a turn, including image- or file-only messages, loads older pages while the tab is open, and retries failed history loads. Jumping a row returns to Chat and highlights the matching message. It does not replace the official turn rail."
+  }
+}
